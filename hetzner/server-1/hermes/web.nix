@@ -30,6 +30,32 @@
             reverse_proxy 127.0.0.1:8644
           }
         '')
+        # Public trigger path for the Forgejo agent pipeline (git.auth.how →
+        # hermes). One ACCOUNT-scoped webhook on Alper's Forgejo user covers all
+        # his repos — no per-repo hooks, no admin-token handoff.
+        #
+        # The hermes webhook adapter validates GitHub/GitLab/Svix/Linear HMAC
+        # headers but not Forgejo's X-Gitea-Signature. Forgejo's signature is
+        # algorithmically IDENTICAL to the Linear one it does validate (hex
+        # HMAC-SHA256 of the raw body with the route secret), so caddy only has
+        # to copy it under the name the adapter checks — and the adapter's name
+        # for it is the bare "Linear-Signature" (Linear's own webhook header,
+        # no X- prefix; gateway/platforms/webhook.py reads
+        # headers["linear-signature"]). The adapter then does the real
+        # cryptographic verification, exactly as for GitHub. An unsigned or
+        # forged delivery has no valid signature; the adapter answers the same
+        # 404 as an unknown route so route names cannot be enumerated, and
+        # caddy adds no trust of its own. (Verified with `caddy adapt`: this
+        # renders as headers.request.set, a request-header placeholder copy —
+        # no plugin, no extra service.)
+        (lib.mkOrder 100 ''
+          @forgejo_ac_agent path /webhooks/forgejo-ac-agent*
+          handle @forgejo_ac_agent {
+            reverse_proxy 127.0.0.1:8644 {
+              header_up Linear-Signature "{http.request.header.X-Gitea-Signature}"
+            }
+          }
+        '')
         "reverse_proxy http://localhost:${toString hermesPorts.dashboard}"
       ];
     };
