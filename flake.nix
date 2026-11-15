@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     hermes-agent.url = "github:NousResearch/hermes-agent";
     hindsight = {
@@ -133,7 +133,10 @@
           };
 
           rpi5 = nixos-raspberrypi.lib.nixosSystem rec {
-            nixpkgs = inputs.nixpkgs-unstable;
+            # 26.11 ships the Pi 5 family in the generic AArch64 SD image (PR #537862);
+            # take userland from the stable pin instead of nixpkgs-unstable. The vendor
+            # kernel/firmware/bootloader still come from nixos-raspberrypi's own packages.
+            nixpkgs = inputs.nixpkgs;
             system = "aarch64-linux";
             specialArgs = {
               pkgs-stable = (pkgs-stable system);

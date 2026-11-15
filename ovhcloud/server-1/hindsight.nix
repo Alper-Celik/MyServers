@@ -42,8 +42,10 @@ in
   # come from, so a store swap (sops → OpenBao) is a two-line change here, not
   # a manifest rewrite.
   secretspec = {
-    # the root 26.05 pin ships secretspec 0.10.1, which has no `export`
-    # (first deploy failure) — take the CLI from nixpkgs-unstable (0.21.x)
+    # the stable pin (26.05 when this was written) shipped secretspec 0.10.1,
+    # which has no `export` (first deploy failure) — take the CLI from
+    # nixpkgs-unstable (0.21.x). Revisit on each nixpkgs bump whether the root
+    # pin now carries `export`.
     package = pkgs-unstable.secretspec;
     providers.enc = "sops://${sopsFile}";
     defaultProvider = "enc";
