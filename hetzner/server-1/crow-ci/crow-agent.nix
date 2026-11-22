@@ -56,6 +56,10 @@ in
     after = [ "user-runtime-dir@${toString podmanUser.uid}.service" ];
     requires = [ "user-runtime-dir@${toString podmanUser.uid}.service" ];
     wantedBy = [ "multi-user.target" ];
+    # rootless podman with subuid ranges execs the setuid newuidmap/newgidmap
+    # wrappers; the generated unit PATH excludes /run/wrappers/bin, so podman
+    # dies with exit 125 ("newuidmap: executable file not found in $PATH").
+    path = [ "/run/wrappers" ];
     serviceConfig = {
       User = podmanUser.name;
       Type = "notify";
