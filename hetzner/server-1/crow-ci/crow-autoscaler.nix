@@ -114,16 +114,14 @@ in
       };
 
       # .NET and Rust builds: compile-bound and scale with cores, so 2 GiB/vCPU
-      # is enough. c7id is the compute shape with a local NVMe instance store
-      # (1 x 600 GB on this size), which is what the builds actually fill - so
-      # the root volume stays the rolling image's own, and crow needs no volume
-      # knob. 4xlarge on purpose: 16 vCPUs fit the account's default
+      # is enough. The d option is load-bearing: the userdata mkfs's the NVMe
+      # instance store, so the type must be a d-family - and c6id is the one
+      # that exists here: c7id is not a real AWS family, and RunInstances
+      # rejected it with InvalidParameterValue on every reconcile (Nov 15-23).
+      # 4xlarge on purpose: 16 vCPUs fit the account's default
       # Standard-family vCPU quota (on-demand and spot buckets), so agents
-      # launch without a quota raise. 7th gen (Sapphire Rapids) on purpose:
-      # the c6id (Ice Lake) pool in eu-central-1 returned InsufficientInstanceCapacity
-      # for spot and on-demand alike for hours; the c7id host pool is separate
-      # and larger.
-      CROW_AWS_INSTANCE_TYPE = "c7id.4xlarge";
+      # launch without a quota raise.
+      CROW_AWS_INSTANCE_TYPE = "c6id.4xlarge";
       # rolling reference rather than a pinned ami id: RunInstances resolves the
       # Debian public parameter at every launch, so agents always boot whatever
       # Debian published last (they rebuild for each DSA, roughly fortnightly).
