@@ -146,6 +146,37 @@ in
   };
 
   services.caddy.virtualHosts."api.hindsight.lab.alper-celik.dev" = {
-    extraConfig = "reverse_proxy http://localhost:${toString port-api}";
+    # Browser MCP clients (Page Assist et al.) cannot talk to the MCP endpoint
+    # without CORS, no matter how correct the transport is: uvicorn serves
+    # Streamable HTTP fine (verified: POST /mcp initialize → 200 SSE +
+    # mcp-session-id), but the FastAPI app ships no CORS middleware — OPTIONS
+    # preflights answer 405 with no Access-Control headers and actual responses
+    # carry no ACAO either, so every browser CORS-mode fetch dies before any
+    # JSON-RPC runs ("can't use streamable sse" in Page Assist). Caddy answers
+    # preflights itself and stamps ACAO on /mcp responses; scope is /mcp only,
+    # the REST API stays non-browser. `*` is safe here: the vhost is
+    # tailnet-only (common/caddy.nix @not_local_ip 403) and hindsight has no
+    # ambient cookie/session authority — MCP auth, when it lands, is a bearer
+    # header, which CORS does not protect anyway. Expose-Headers matters: MCP
+    # clients read `mcp-session-id` from the response headers via JS, so it
+    # must be CORS-exposed or sessions break after the first request. These
+    # directives are emitted AFTER the common 403 guard, so public requests
+    # still get the bare 403 before any CORS handling.
+    extraConfig = ''
+      @mcp_preflight {
+        path /mcp
+        method OPTIONS
+      }
+      handle @mcp_preflight {
+        header Access-Control-Allow-Origin "*"
+        header Access-Control-Allow-Methods "GET, POST, DELETE, OPTIONS"
+        header Access-Control-Allow-Headers "*"
+        header Access-Control-Max-Age "600"
+        respond 204
+      }
+      header /mcp Access-Control-Allow-Origin "*"
+      header /mcp Access-Control-Expose-Headers "Mcp-Session-Id, Mcp-Protocol-Version"
+      reverse_proxy http://localhost:${toString port-api}
+    '';
   };
 }
