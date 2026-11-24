@@ -8,6 +8,12 @@ let
   podmanUser = crow-ci-args.users.podman;
   runtimeDir = "/run/user/${toString podmanUser.uid}";
   container = config.virtualisation.oci-containers.containers."crow-agent-local-0";
+  # See the tmpfiles rules below: the conf lives in the store and is
+  # symlinked into crow-podman's home.
+  configFile = pkgs.writeText "crow-podman-containers.conf" ''
+    [network]
+    pasta_options = ["--no-copy-addrs"]
+  '';
 in
 {
   virtualisation.oci-containers.containers."crow-agent-local-0" = {
@@ -101,13 +107,17 @@ in
   # explicitly remains valid. Manual verification as crow-podman on a
   # bridge network: baseline OK, --no-copy-addrs OK, --map-host-loopback
   # FAIL (the mapped address is netns-local and never reaches pasta).
-  environment.etc."crow-podman-containers.conf".text = ''
-    [network]
-    pasta_options = ["--no-copy-addrs"]
-  '';
+  # The conf lives in the store (configFile above), symlinked in by
+  # tmpfiles: systemd read/write tmpfiles types are line-oriented (w+
+  # appends, f+ truncates one line), so a multi-line INI cannot ride
+  # through them, and nothing needs this file at /etc. tmpfiles runs
+  # before any normal unit starts (systemd-tmpfiles-setup.service is
+  # sysinit order) and NixOS switch runs tmpfiles --create during
+  # activation; podman reads the conf per pasta spawn, so the next crow
+  # workflow picks it up regardless.
   systemd.tmpfiles.rules = [
     "d /var/lib/${podmanUser.name}/.config/containers 0755 ${podmanUser.name} ${podmanUser.name} - -"
-    "L+ /var/lib/${podmanUser.name}/.config/containers/containers.conf - - - - /etc/crow-podman-containers.conf"
+    "L+ /var/lib/${podmanUser.name}/.config/containers/containers.conf - - - - ${configFile}"
   ];
 
   users.users.${podmanUser.name} = {
