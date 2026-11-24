@@ -85,6 +85,31 @@ in
     partOf = [ "podman-ci.service" ];
   };
 
+  # Rootless pasta copies the host's global IPv4/IPv6 addresses into every
+  # step container's namespace (--config-net default). The forge IS this
+  # host (git.auth.how CNAMEs to the public A/AAAA), so a step connecting
+  # to git.auth.how connected to its *own* copied address - nothing listens
+  # there - and failed instantly ("Failed to connect ... after 2 ms",
+  # clone steps exit 128; pipelines 17/23/31 on 2026-11-24). --no-copy-addrs
+  # drops those addresses: step traffic routes through pasta and lands on
+  # the host's listeners (caddy binds *:443). Strictly tighter isolation -
+  # steps can no longer see or claim the host IPs; outbound still egresses
+  # with the host's source IP (pasta does no NAT), no published ports for
+  # crow steps, and podman's mapped addresses (aardvark DNS on the workflow
+  # network, host.containers.internal) keep working. The flag is marked
+  # deprecated upstream because it is becoming the default, so passing it
+  # explicitly remains valid. Manual verification as crow-podman on a
+  # bridge network: baseline OK, --no-copy-addrs OK, --map-host-loopback
+  # FAIL (the mapped address is netns-local and never reaches pasta).
+  environment.etc."crow-podman-containers.conf".text = ''
+    [network]
+    pasta_options = ["--no-copy-addrs"]
+  '';
+  systemd.tmpfiles.rules = [
+    "d /var/lib/${podmanUser.name}/.config/containers 0755 ${podmanUser.name} ${podmanUser.name} - -"
+    "L+ /var/lib/${podmanUser.name}/.config/containers/containers.conf - - - - /etc/crow-podman-containers.conf"
+  ];
+
   users.users.${podmanUser.name} = {
     isSystemUser = true;
     uid = podmanUser.uid;
