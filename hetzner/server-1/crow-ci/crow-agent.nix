@@ -8,6 +8,12 @@ let
   podmanUser = crow-ci-args.users.podman;
   runtimeDir = "/run/user/${toString podmanUser.uid}";
   container = config.virtualisation.oci-containers.containers."crow-agent-local-0";
+  # See the tmpfiles rules below: the conf lives in the store and is
+  # symlinked into crow-podman's home.
+  configFile = pkgs.writeText "crow-podman-containers.conf" ''
+    [network]
+    pasta_options = ["--no-copy-addrs"]
+  '';
 in
 {
   virtualisation.oci-containers.containers."crow-agent-local-0" = {
@@ -84,6 +90,35 @@ in
     requires = [ "podman-ci.service" ];
     partOf = [ "podman-ci.service" ];
   };
+
+  # Rootless pasta copies the host's global IPv4/IPv6 addresses into every
+  # step container's namespace (--config-net default). The forge IS this
+  # host (git.auth.how CNAMEs to the public A/AAAA), so a step connecting
+  # to git.auth.how connected to its *own* copied address - nothing listens
+  # there - and failed instantly ("Failed to connect ... after 2 ms",
+  # clone steps exit 128; pipelines 17/23/31 on 2026-11-24). --no-copy-addrs
+  # drops those addresses: step traffic routes through pasta and lands on
+  # the host's listeners (caddy binds *:443). Strictly tighter isolation -
+  # steps can no longer see or claim the host IPs; outbound still egresses
+  # with the host's source IP (pasta does no NAT), no published ports for
+  # crow steps, and podman's mapped addresses (aardvark DNS on the workflow
+  # network, host.containers.internal) keep working. The flag is marked
+  # deprecated upstream because it is becoming the default, so passing it
+  # explicitly remains valid. Manual verification as crow-podman on a
+  # bridge network: baseline OK, --no-copy-addrs OK, --map-host-loopback
+  # FAIL (the mapped address is netns-local and never reaches pasta).
+  # The conf lives in the store (configFile above), symlinked in by
+  # tmpfiles: systemd read/write tmpfiles types are line-oriented (w+
+  # appends, f+ truncates one line), so a multi-line INI cannot ride
+  # through them, and nothing needs this file at /etc. tmpfiles runs
+  # before any normal unit starts (systemd-tmpfiles-setup.service is
+  # sysinit order) and NixOS switch runs tmpfiles --create during
+  # activation; podman reads the conf per pasta spawn, so the next crow
+  # workflow picks it up regardless.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/${podmanUser.name}/.config/containers 0755 ${podmanUser.name} ${podmanUser.name} - -"
+    "L+ /var/lib/${podmanUser.name}/.config/containers/containers.conf - - - - ${configFile}"
+  ];
 
   users.users.${podmanUser.name} = {
     isSystemUser = true;
