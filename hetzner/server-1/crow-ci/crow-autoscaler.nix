@@ -115,13 +115,18 @@ in
 
       # .NET and Rust builds: compile-bound and scale with cores, so 2 GiB/vCPU
       # is enough. The d option is load-bearing: the userdata mkfs's the NVMe
-      # instance store, so the type must be a d-family - and c6id is the one
-      # that exists here: c7id is not a real AWS family, and RunInstances
-      # rejected it with InvalidParameterValue on every reconcile (Nov 15-23).
-      # 4xlarge on purpose: 16 vCPUs fit the account's default
+      # instance store, so the type must be a d-family (c7id is not a real AWS
+      # family - RunInstances rejected it with InvalidParameterValue on every
+      # reconcile, Nov 15-23). c8id over c6id: c6id's eu-central-1 spot
+      # discount collapsed to ~26% off on-demand (agents cost ~0.69 USD/h and
+      # the pool still dried up - InsufficientInstanceCapacity on every
+      # subnet), while c8id (Granite Rapids, same 16 vCPU/32 GiB, 1x950 GB
+      # NVMe) prices spot ~80% off (~0.20 USD/h) on a much deeper
+      # new-generation fleet. Same C-family spot quota bucket, so no quota
+      # raise needed. 4xlarge on purpose: 16 vCPUs fit the account's default
       # Standard-family vCPU quota (on-demand and spot buckets), so agents
       # launch without a quota raise.
-      CROW_AWS_INSTANCE_TYPE = "c6id.4xlarge";
+      CROW_AWS_INSTANCE_TYPE = "c8id.4xlarge";
       # rolling reference rather than a pinned ami id: RunInstances resolves the
       # Debian public parameter at every launch, so agents always boot whatever
       # Debian published last (they rebuild for each DSA, roughly fortnightly).
