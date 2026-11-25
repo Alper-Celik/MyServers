@@ -74,6 +74,9 @@ in
       header {
         X-Scope-OrgID anonymous
       }
+      # deny the TSDB admin/delete API at the proxy as well
+      @mimir-admin-api path /prometheus/api/v1/admin/tsdb /prometheus/api/v1/admin/tsdb/*
+      respond @mimir-admin-api 403
       reverse_proxy http://[::1]:${toString config.services.mimir.configuration.server.http_listen_port}
     '';
   };
@@ -85,6 +88,9 @@ in
     configuration = {
       target = "all";
       multitenancy_enabled = false;
+      # TSDB admin API (delete_series / clean_tombstones) stays off — same
+      # threat model as Loki's delete API: no remote metric deletion
+      admin_api.enabled = false;
 
       server = {
         http_listen_port = 9009;
@@ -150,6 +156,11 @@ in
       header {
         X-Scope-OrgID anonymous
       }
+      # deny log deletion at the proxy — belt and braces on top of
+      # limits_config.deletion_mode: 403 for every remote caller even if
+      # Loki's deletion config is ever flipped back
+      @loki-delete-api path /loki/api/v1/delete*
+      respond @loki-delete-api 403
       reverse_proxy http://[::1]:${toString config.services.loki.configuration.server.http_listen_port}
     '';
   };
@@ -174,6 +185,9 @@ in
       limits_config = {
         retention_period = 0; # infinite consider tuning it if storage costs get out of control
         ingestion_rate_mb = 50;
+        # kill switch for the /loki/api/v1/delete API: nothing on the tailnet
+        # (this vhost has no auth) may erase stored logs via the API
+        deletion_mode = "disabled";
       };
 
       compactor = {
