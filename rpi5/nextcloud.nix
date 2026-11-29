@@ -159,12 +159,12 @@
     enable = true;
     # unstable's libreoffice fails to compile with gcc16 until nixpkgs PR #568399;
     # stable's pair is prebuilt, so take both from the stable input.
-    package = pkgs-stable.collabora-online;
+    # package = pkgs-stable.collabora-online;
     settings = {
+      server_name = "collabora-online.lab.alper-celik.dev";
       # ssl.termination = true;
-      # ssl.enable = false;
+      ssl.enable = true;
       net = {
-        proto = "ipv4";
         listen = "loopback";
       };
 
