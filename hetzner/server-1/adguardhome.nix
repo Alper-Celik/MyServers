@@ -10,10 +10,6 @@
         doh.insecure_enabled = true; # tls termination by caddy handles it
       };
       dns = {
-        ratelimit_whitelist = [
-          "100.64.0.0/10"
-          "fd7a:115c:a1e0::/48"
-        ];
         bind_hosts = [
           "100.81.156.90"
           "fd7a:115c:a1e0::8401:9c5e"
@@ -23,7 +19,7 @@
         cache_enabled = false;
         enable_dnssec = true;
         trusted_proxies = [
-          "[::1]"
+          "::1"
           "127.0.0.1"
         ];
       };
