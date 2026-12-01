@@ -94,6 +94,10 @@ crow-grpc:
   value: hetzner-server-1.tailnet.alper-celik.dev.
 
   # ovhcloud-server-1
+bao.lab:
+  ttl: 300
+  type: CNAME
+  value: ovhcloud-server-1.tailnet.alper-celik.dev.
 hindsight.lab:
   type: CNAME
   value: ovhcloud-server-1.tailnet.alper-celik.dev.

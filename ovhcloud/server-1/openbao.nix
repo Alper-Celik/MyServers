@@ -33,6 +33,13 @@
     };
   };
 
+  # tailnet-only by convention (x-expose defaults to false: 403 for anything
+  # outside private ranges and the tailnet CGNAT range); the ACME cert comes
+  # from the shared Cloudflare DNS-01 setup, so fleet hosts get valid TLS.
+  services.caddy.virtualHosts."bao.lab.alper-celik.dev" = {
+    extraConfig = "reverse_proxy http://127.0.0.1:8200";
+  };
+
   # a redeploy that bounced the server would leave it sealed and block every
   # consumer until the seal key file is reachable again
   systemd.services.openbao.restartIfChanged = false;
