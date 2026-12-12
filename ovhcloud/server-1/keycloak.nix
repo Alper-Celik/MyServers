@@ -55,8 +55,6 @@ in
       junixsocket-common
       junixsocket-native-common
     ];
-    sslCertificate = "${certDir}/fullchain.pem";
-    sslCertificateKey = "${certDir}/key.pem";
 
     settings = {
       https-port = 4338;
@@ -64,7 +62,21 @@ in
       proxy-headers = "xforwarded";
       hostname-admin = "https://${admin-domain}";
       http-enabled = false;
+      # Live ACME files instead of sslCertificate/sslCertificateKey: those arm
+      # the module's LoadCredential snapshot (copied into /run/keycloak/ssl at
+      # unit start), so renewals never reached a running keycloak — it 502'd
+      # through caddy for a month (2026-11-10 → 2026-12-12) while this dir
+      # held a fresh cert. Keycloak periodically reloads https-* cert files
+      # (default 1h) without a restart; direct reads need the caddy group above.
+      https-certificate-file = "${certDir}/fullchain.pem";
+      https-certificate-key-file = "${certDir}/key.pem";
     };
+  };
 
+  # Never race the cert dir on a fresh install: the ACME ensure unit puts a
+  # self-signed pair there before the first real order completes.
+  systemd.services.keycloak = {
+    after = [ "acme-${domain}.service" ];
+    wants = [ "acme-${domain}.service" ];
   };
 }
