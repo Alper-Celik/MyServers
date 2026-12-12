@@ -88,9 +88,12 @@ in
     configuration = {
       target = "all";
       multitenancy_enabled = false;
-      # TSDB admin API (delete_series / clean_tombstones) stays off — same
-      # threat model as Loki's delete API: no remote metric deletion
-      admin_api.enabled = false;
+      # admin_api is a GEM-only config field: OSS Mimir (3.0.8) rejects the
+      # whole config at startup ("field admin_api not found in type
+      # mimir.Config") and crash-loops when it is set — this took Mimir down
+      # on 2026-12-01 when #37 first deployed. The OSS build has no admin API
+      # to disable; #37's no-remote-deletion intent stays enforced by the
+      # Caddy 403 on /prometheus/api/v1/admin/tsdb.
 
       server = {
         http_listen_port = 9009;
