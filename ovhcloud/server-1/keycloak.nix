@@ -35,6 +35,17 @@ in
   # is a [Service] key — under unitConfig it lands in [Unit] and systemd ignores it.
   systemd.services.keycloak.serviceConfig.SupplementaryGroups = [ "caddy" ];
 
+  # The keycloak module feeds sslCertificate/sslCertificateKey through systemd
+  # LoadCredential and copies them into /run/keycloak/ssl at unit start, so a
+  # running keycloak never sees renewals: it keeps serving the cert snapshotted
+  # at its last start (id.auth.how 502'd for a month, 2026-11-10 → 2026-12-12,
+  # because caddy's upstream TLS verify rejected the expired snapshot while
+  # /var/lib/acme/id.auth.how held a fresh cert the whole time).
+  # keycloak.service defines no ExecReload, so the acme module's post-renew
+  # hook (try-reload-or-restart, fired only when the cert actually changed)
+  # restarts it — which re-snapshots the credentials.
+  security.acme.certs.${domain}.reloadServices = [ "keycloak.service" ];
+
   services.postgresql = {
     ensureDatabases = [ "keycloak" ];
     ensureUsers = [
