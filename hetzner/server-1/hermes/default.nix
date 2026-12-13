@@ -26,7 +26,7 @@
   # (web.nix), declared once here and handed to both as module args.
   _module.args.hermesPorts = {
     api = 8642; # OpenAI-compatible API server (gateway platform)
-    dashboard = 9119; # web dashboard / desktop backend
+    dashboard = 9119; # webapp listener (was the hermes-backend dashboard)
   };
 
   # SSH access for the omp coding agent on the workstation: a dedicated
@@ -52,10 +52,6 @@
   # MCP server needs NIX_LD and NIX_LD_LIBRARY_PATH in its own `env` map.
   systemd.services = {
     hermes-agent.environment = {
-      NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
-      NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
-    };
-    hermes-backend.environment = {
       NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
       NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
     };

@@ -59,11 +59,20 @@ let
     dontCheckRuntimeDeps = true;
   };
 
-  hindsightPython = hermesPythonPkgs.toPythonModule (
-    hermesPkgs.runCommand "hermes-hindsight-python" { } ''
-      mkdir -p $out/${sitePackages}
-      cp -r ${hindsightClient}/${sitePackages}/. $out/${sitePackages}/
-    ''
+hindsightPython = hermesPythonPkgs.toPythonModule (
+    hermesPkgs.runCommand "hermes-hindsight-python"
+      {
+        # The hermes module (nix/python.nix since 530d2778) keys every
+        # extraPythonPackages member into its uv2nix venv as
+        # "nixpkgs-extra-${package.pname}" — a derivation without pname
+        # kills evaluation of the whole toplevel.
+pname = "hermes-hindsight-python";
+        version = clientVersion;
+      }
+      ''
+        mkdir -p $out/${sitePackages}
+        cp -r ${hindsightClient}/${sitePackages}/. $out/${sitePackages}/
+      ''
   );
 
   hindsightPluginDir = "${hindsightSrc}/hindsight-integrations/hermes";

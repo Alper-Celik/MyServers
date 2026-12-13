@@ -21,8 +21,9 @@
         # adapter (per-route secret in webhook_subscriptions.json) AND the route's
         # script re-checks the comment author against an allow-list, so an
         # unsigned or non-allow-listed POST runs nothing. Everything else on this
-        # vhost — the dashboard — stays tailnet-only, and the adapter itself
-        # listens on loopback (platforms.webhook.extra.host in settings.nix).
+        # vhost — the Webapp (gateway's browser-hosted Desktop) — stays
+        # tailnet-only, and the adapter itself listens on loopback
+        # (platforms.webhook.extra.host in settings.nix).
         (lib.mkOrder 100 ''
           @github_ac_agent path /webhooks/github-ac-agent*
           handle @github_ac_agent {

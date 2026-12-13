@@ -148,6 +148,24 @@ in
         enabled = true;
         port = hermesPorts.api;
       };
+
+      # The browser-hosted Desktop ("Webapp"): the gateway (hermes-agent unit)
+      # serves the prebuilt bundle from the nix package on its own HTTP
+      # listener (frontends.webapp — `hermes webapp` never builds at runtime,
+      # the store is read-only). It REPLACES the old hermes-backend unit on
+      # the backend's own loopback address (see backend.mode = "none" below),
+      # so the hermes.lab vhost keeps answering and every chat runs in the
+      # gateway process instead of a second Hermes beside it. public_url is
+      # the address the backend already used — per the nix-setup docs' move:
+      # it engages the sign-in gate on the loopback bind and keeps the OAuth
+      # callback on the same URL the Keycloak client already allows.
+      webapp = {
+        enabled = true;
+        host = "127.0.0.1";
+        port = hermesPorts.dashboard;
+        public_url = "https://hermes.lab.alper-celik.dev";
+      };
+
       # GitHub /ac_agent trigger endpoint. GitHub POSTs comment events here and the
       # route's script decides whether the comment is a real /ac_agent request
       # (marker + allow-listed author) before anything runs. The adapter binds
@@ -240,8 +258,13 @@ in
           voice = "af_heart";
         };
       };
+      # The Webapp's sign-in providers live here: it signs in with the same
+      # dashboard providers (Keycloak, client hermes-dashboard), and its
+      # callback builds on webapp.public_url — the backend's old address,
+      # which the Keycloak client already allows. dashboard.public_url is
+      # gone with the backend unit (the Webapp reads neither it nor
+      # HERMES_DASHBOARD_PUBLIC_URL).
       dashboard = {
-        public_url = "https://hermes.lab.alper-celik.dev";
         oauth = {
           provider = "self-hosted";
           self_hosted = {
@@ -353,10 +376,11 @@ in
     '';
 
     backend = {
-      # native hardened systemd service; gateway runs as hermes-agent,
-      # the dashboard backend runs as the separate hermes-backend unit
-      mode = "dashboard";
-      port = hermesPorts.dashboard;
+      # "none" removes the hermes-backend unit: the gateway's Webapp listener
+      # (settings.webapp above) took over its 127.0.0.1:9119 address, so
+      # hermes.lab keeps answering — docs/getting-started/nix-setup,
+      # "Moving the Backend to the Gateway".
+      mode = "none";
     };
   };
 }
