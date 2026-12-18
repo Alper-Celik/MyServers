@@ -41,10 +41,7 @@
     caching.redis = true;
     configureRedis = true;
 
-    config = {
-      dbtype = "pgsql";
-      trustedProxies = [ "::1" ];
-    };
+    config.dbtype = "pgsql";
     database.createLocally = true;
 
     package = pkgs.nextcloud34;
@@ -55,6 +52,7 @@
     appstoreEnable = true;
 
     settings = {
+      trusted_proxies = [ "::1" ];
       "social_login_auto_redirect" = false;
       maintenance_window_start = "0"; # 3 am in utc+3
       default_phone_region = "TR";

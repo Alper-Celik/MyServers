@@ -23,7 +23,7 @@
   };
   environment.enableAllTerminfo = true;
   programs.fish.enable = true;
-  documentation.man.generateCaches = false; # needed man completions but takes loong time
+  documentation.man.cache.enable = false; # needed man completions but takes loong time
 
   environment.systemPackages = with pkgs; [
     vim

@@ -134,9 +134,9 @@ in
       type = types.package;
       default = pkgs.secretspec;
       description = ''
-        The secretspec CLI. Needs >= 0.21 (export, [defaults] providers): the
-        root nixpkgs pin may lag — hosts on the root pin should pass
-        pkgs-unstable.secretspec.
+        The secretspec CLI. Needs >= 0.21 (export, [defaults] providers);
+        26.11's nixpkgs ships 0.21.1, so this only needs overriding if a host
+        runs an older pin or a newer CLI is required.
       '';
     };
 
