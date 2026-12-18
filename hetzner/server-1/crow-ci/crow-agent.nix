@@ -96,12 +96,38 @@ in
     };
   };
 
-  # the socket file mount pins the inode: a podman-ci restart must stop and
-  # restart the agent, or the agent stares at a dead socket node.
+  # The socket file mount pins the inode, so the agent must be restarted
+  # with podman-ci. partOf propagates a systemctl stop/restart; wantedBy
+  # pulls the agent back in whenever podman-ci is (re)started; the preStart
+  # wait + restart policy cover the gap while podman-ci is not usable yet.
+  # Do NOT hard-Require podman-ci here: its first start at boot can hang
+  # until TimeoutStartSec and be auto-restarted by systemd, and a start job
+  # that Requires the failed unit is cancelled (PartOf/auto-restart never
+  # starts it again) — that left the pool=local agent dead after the
+  # 2026-12-14 reboot at 00:18. A plain Wants keeps the start job alive:
+  # after podman-ci's start job ends the preStart waits up to 300s for the
+  # service to be active and the socket to exist.
   systemd.services.${container.serviceName} = {
     after = [ "podman-ci.service" ];
-    requires = [ "podman-ci.service" ];
+    wants = [ "podman-ci.service" ];
     partOf = [ "podman-ci.service" ];
+    wantedBy = [ "podman-ci.service" ];
+    # container exits during a podman-ci outage are expected; retry every
+    # 5s until it is back instead of burning the start limit (the 100ms
+    # default restart delay hits start-limit-hit within a second).
+    startLimitIntervalSec = 0;
+    serviceConfig.RestartSec = "5s";
+    preStart = ''
+      for ((i = 0; i < 300; i++)); do
+        if ${config.systemd.package}/bin/systemctl is-active --quiet podman-ci.service \
+          && [ -S ${runtimeDir}/podman/podman.sock ]; then
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "podman-ci socket ${runtimeDir}/podman/podman.sock not ready after 300s" >&2
+      exit 1
+    '';
   };
 
   # Rootless pasta's --config-net copies the host interface's primary
