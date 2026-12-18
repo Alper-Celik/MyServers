@@ -1,4 +1,4 @@
-{ pkgs, config, ... }:
+{ config, ... }:
 let
   cfg = config.services.keycloak;
   domain = "id.auth.how";
@@ -51,11 +51,6 @@ in
       host = "/run/postgresql";
       createLocally = false;
     };
-    plugins = with pkgs.keycloak.plugins; [
-      junixsocket-common
-      junixsocket-native-common
-    ];
-
     settings = {
       https-port = 4338;
       hostname = "https://${domain}";

@@ -3,9 +3,9 @@
   services.navidrome = {
     enable = true;
     package = pkgs-unstable.navidrome;
-    # Navidrome plugins are wasi/wasm artifacts and nixpkgs marks them
-    # platforms = wasi, so the native pkgs instance refuses to evaluate them.
-    plugins = with pkgs-unstable.pkgsCross.wasi32.navidromePlugins; [ audiomuseai ];
+    # Navidrome plugins are wasi/wasm artifacts; withPlugins pulls them from the
+    # package's own wasi32 cross set (the native instance refuses to evaluate them).
+    withPlugins = p: [ p.audiomuseai ];
     settings = {
       Agents = "audiomuseai,lastfm,deezer,listenbrainz";
       Backup = {

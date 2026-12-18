@@ -12,7 +12,7 @@
   };
   environment.enableAllTerminfo = true;
   programs.fish.enable = true;
-  documentation.man.generateCaches = false; # needed man completions but takes loong time
+  documentation.man.cache.enable = false; # needed man completions but takes loong time
 
   # Run generic (non-NixOS) ELF binaries: uv-managed CPythons, npm packages with
   # prebuilt native addons, pip manylinux wheels, release tarballs. Without this,
