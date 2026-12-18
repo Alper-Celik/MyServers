@@ -11,7 +11,7 @@
 }:
 buildPythonPackage rec {
   pname = "octodns-ddns";
-  version = "0.0.0";
+  version = "0.4.0";
   pyproject = true;
 
   inherit src;
