@@ -10,9 +10,22 @@ let
   container = config.virtualisation.oci-containers.containers."crow-agent-local-0";
   # See the tmpfiles rules below: the conf lives in the store and is
   # symlinked into crow-podman's home.
+  #
+  # Rootless pasta's --config-net copies the host interface's PRIMARY
+  # IPv4/IPv6 addresses into the shared rootless-netns, so every step
+  # namespace owned the host's public addresses. The forge IS this host
+  # (git.auth.how A/AAAA = the host's own), so a step connecting to
+  # git.auth.how hit its own address and got an instant RST (clone exit
+  # 128, "Failed to connect ... after 2 ms"). --no-copy-addrs does NOT fix
+  # this: it only drops the *additional* addresses and still assigns the
+  # primary one. Explicit `--address` options replace them for both address
+  # families (verified in a netns with pasta 2025_09: enp1s0 gets
+  # 169.254.9.1 and fd00::9, none of the host's public IPs; curl -4/-6 and
+  # git ls-remote to git.auth.how all succeed, v6 egress works). DNS,
+  # outbound, the bridge network and --map-guest-addr are unchanged.
   configFile = pkgs.writeText "crow-podman-containers.conf" ''
     [network]
-    pasta_options = ["--no-copy-addrs"]
+    pasta_options = ["-a", "169.254.9.1", "-a", "fd00::9"]
   '';
 in
 {
@@ -83,38 +96,58 @@ in
     };
   };
 
-  # the socket file mount pins the inode: a podman-ci restart must stop and
-  # restart the agent, or the agent stares at a dead socket node.
+  # The socket file mount pins the inode, so the agent must be restarted
+  # with podman-ci. partOf propagates a systemctl stop/restart; wantedBy
+  # pulls the agent back in whenever podman-ci is (re)started; the preStart
+  # wait + restart policy cover the gap while podman-ci is not usable yet.
+  # Do NOT hard-Require podman-ci here: its first start at boot can hang
+  # until TimeoutStartSec and be auto-restarted by systemd, and a start job
+  # that Requires the failed unit is cancelled (PartOf/auto-restart never
+  # starts it again) — that left the pool=local agent dead after the
+  # 2026-12-14 reboot at 00:18. A plain Wants keeps the start job alive:
+  # after podman-ci's start job ends the preStart waits up to 300s for the
+  # service to be active and the socket to exist.
   systemd.services.${container.serviceName} = {
     after = [ "podman-ci.service" ];
-    requires = [ "podman-ci.service" ];
+    wants = [ "podman-ci.service" ];
     partOf = [ "podman-ci.service" ];
+    wantedBy = [ "podman-ci.service" ];
+    # container exits during a podman-ci outage are expected; retry every
+    # 5s until it is back instead of burning the start limit (the 100ms
+    # default restart delay hits start-limit-hit within a second).
+    startLimitIntervalSec = 0;
+    serviceConfig.RestartSec = "5s";
+    preStart = ''
+      for ((i = 0; i < 300; i++)); do
+        if ${config.systemd.package}/bin/systemctl is-active --quiet podman-ci.service \
+          && [ -S ${runtimeDir}/podman/podman.sock ]; then
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "podman-ci socket ${runtimeDir}/podman/podman.sock not ready after 300s" >&2
+      exit 1
+    '';
   };
 
-  # Rootless pasta copies the host's global IPv4/IPv6 addresses into every
-  # step container's namespace (--config-net default). The forge IS this
-  # host (git.auth.how CNAMEs to the public A/AAAA), so a step connecting
-  # to git.auth.how connected to its *own* copied address - nothing listens
-  # there - and failed instantly ("Failed to connect ... after 2 ms",
-  # clone steps exit 128; pipelines 17/23/31 on 2026-11-24). --no-copy-addrs
-  # drops those addresses: step traffic routes through pasta and lands on
-  # the host's listeners (caddy binds *:443). Strictly tighter isolation -
-  # steps can no longer see or claim the host IPs; outbound still egresses
-  # with the host's source IP (pasta does no NAT), no published ports for
-  # crow steps, and podman's mapped addresses (aardvark DNS on the workflow
-  # network, host.containers.internal) keep working. The flag is marked
-  # deprecated upstream because it is becoming the default, so passing it
-  # explicitly remains valid. Manual verification as crow-podman on a
-  # bridge network: baseline OK, --no-copy-addrs OK, --map-host-loopback
-  # FAIL (the mapped address is netns-local and never reaches pasta).
+  # Rootless pasta's --config-net copies the host interface's primary
+  # addresses into the shared rootless-netns (the podman workflow network's
+  # outer namespace). The forge IS this host (git.auth.how A/AAAA = the
+  # host's own), so a step connecting to git.auth.how connected to its own
+  # copied address and failed instantly ("Failed to connect ... after 2 ms",
+  # clone steps exit 128; every pool=local pipeline since 2026-11-24).
+  # The pasta_options above give the namespace an explicit link-local
+  # address instead; traffic to the forge now routes through pasta and
+  # lands on the host's listeners (caddy binds *:443).
   # The conf lives in the store (configFile above), symlinked in by
   # tmpfiles: systemd read/write tmpfiles types are line-oriented (w+
   # appends, f+ truncates one line), so a multi-line INI cannot ride
   # through them, and nothing needs this file at /etc. tmpfiles runs
   # before any normal unit starts (systemd-tmpfiles-setup.service is
   # sysinit order) and NixOS switch runs tmpfiles --create during
-  # activation; podman reads the conf per pasta spawn, so the next crow
-  # workflow picks it up regardless.
+  # activation; libpod reads containers.conf ONCE per process, so after a
+  # change to configFile the rootless `podman system service` (podman-ci)
+  # MUST be restarted (PartOf drags the agent down, start it again).
   systemd.tmpfiles.rules = [
     "d /var/lib/${podmanUser.name}/.config/containers 0755 ${podmanUser.name} ${podmanUser.name} - -"
     "L+ /var/lib/${podmanUser.name}/.config/containers/containers.conf - - - - ${configFile}"
