@@ -35,10 +35,24 @@ in
     # container names resolve on the default podman network
     environment = {
       CROW_SERVER = "crow-server:9000";
-      CROW_BACKEND = "podman";
-      # the in-container stat probe for the socket fails here; naming it
-      # explicitly short-circuits that (same env the spawned EC2 agents get)
-      CROW_BACKEND_PODMAN_HOST = "unix:///run/podman/podman.sock";
+      # The experimental podman backend (libpod SDK) hangs after short steps:
+      # clone exits 0 and the workflow sits "running" with the agent idle
+      # until the 60-min timeout (pipeline 58, 2026-12-18; stuck in
+      # TailStep/WaitStep - the libpod logs/wait path). Drive the SAME
+      # rootless podman service through its Docker-compatible API with the
+      # mature docker backend instead; the socket mount and pasta conf stay.
+      CROW_BACKEND = "docker";
+      # Point at crow-podman's OWN rootless socket (${runtimeDir} on the
+      # host, uid ${toString podmanUser.uid}), mounted at the same path
+      # below — not Docker's /var/run/docker.sock and not a rootful/global
+      # /run/podman/podman.sock. The docker backend's IsAvailable stats
+      # /var/run/docker.sock unless --backend-docker-host is explicitly set,
+      # which this env source does.
+      CROW_BACKEND_DOCKER_HOST = "unix://${runtimeDir}/podman/podman.sock";
+      # podman 6.2.1's compat API serves Docker API 1.24.0-1.44.0 while the
+      # bundled moby client defaults to a newer version - pin to the max
+      # supported (1.44 covers every endpoint the docker backend calls).
+      CROW_BACKEND_DOCKER_API_VERSION = "1.44";
       CROW_HOSTNAME = "local-0";
       CROW_HEALTHCHECK_ADDR = ":3010";
       CROW_AGENT_LABELS = "platform=linux/arm64,pool=local";
@@ -47,10 +61,12 @@ in
     };
     # the socket file lives in the crow-podman user's runtime dir: pipeline
     # steps are rootless containers under that user's subuid range, not host
-    # root. A file mount pins its inode - a podman-ci restart changes the
-    # inode, so the agent unit is lifecycle-coupled to the service below (and
-    # unit recreation on every deploy covers the boot case).
-    volumes = [ "${runtimeDir}/podman/podman.sock:/run/podman/podman.sock" ];
+    # root. Mount it at the SAME path inside the agent (not /run/podman/...)
+    # so the docker backend's CROW_BACKEND_DOCKER_HOST names exactly the
+    # crow-podman socket. A file mount pins its inode - a podman-ci restart
+    # changes the inode, so the agent unit is lifecycle-coupled to the
+    # service below (and unit recreation on every deploy covers the boot case).
+    volumes = [ "${runtimeDir}/podman/podman.sock:${runtimeDir}/podman/podman.sock" ];
     # CROW_AGENT_SECRET only comes from here: a value in `environment` would be
     # passed as podman `--env`, which overrides `--env-file`
     environmentFiles = [ config.sops.templates."crow-agent-env".path ];
