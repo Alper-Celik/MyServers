@@ -87,9 +87,11 @@ in
     environmentFiles = [ config.secretspec.render.hindsight.path ];
     user = "${toString hindsight-uid}:${toString hindsight-gid}";
     volumes = [ "${postgresSocketDir}:${postgresSocketDir}" ];
+    # loopback-only: podman DNAT bypasses the NixOS INPUT firewall, so a bare
+    # port publish would be internet-reachable on this public VPS
     ports = [
-      "${toString port-api}:8888"
-      "${toString port}:9999"
+      "127.0.0.1:${toString port-api}:8888"
+      "127.0.0.1:${toString port}:9999"
     ];
     labels = {
       "io.containers.autoupdate" = "registry";
