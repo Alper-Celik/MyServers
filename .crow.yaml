@@ -31,4 +31,6 @@ steps:
       - git commit -m "update nixpkgs" || echo "No changes to commit"
       # Crow only injects netrc credentials into trusted clone plugins, so a
       # direct push from a normal step must authenticate with a secret.
-      - git push "https://oauth2:${FORGEJO_TOKEN}@${CI_REPO_CLONE_URL#https://}" HEAD:main
+      # Crow substitutes ${...} in commands before the step runs, so escape the
+      # dollar sign to leave FORGEJO_TOKEN for the shell.
+      - git push "https://oauth2:$${FORGEJO_TOKEN}@${CI_REPO_CLONE_URL#https://}" HEAD:main
