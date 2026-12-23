@@ -4,4 +4,4 @@ git:
   value: hetzner-server-1.devices.alper-celik.dev.
 ci:
   type: CNAME
-  value: hetzner-server-1.tailnet.alper-celik.dev.
+  value: hetzner-server-1.devices.alper-celik.dev.
