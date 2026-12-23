@@ -24,7 +24,9 @@ in
   virtualisation.oci-containers.containers."openwebui" = {
     image = "ghcr.io/open-webui/open-webui:main";
     user = "${toString uid}:${toString gid}";
-    ports = [ "${toString openwebui-port}:8080" ];
+    # loopback-only: podman DNAT bypasses the NixOS INPUT firewall, so a bare
+    # port publish would be internet-reachable on this public VPS
+    ports = [ "127.0.0.1:${toString openwebui-port}:8080" ];
     volumes = [
       "/var/lib/openwebui:/app/backend/data"
       "openwebui-pylibs:/opt/pylibs:U"
