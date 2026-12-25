@@ -125,6 +125,7 @@ in
     settings = {
       plugins.enabled = [
         "hermes-workbench"
+        "conduit"
       ];
       approvals.mode = "off";
       # Writes to agent-instruction files (AGENTS.md/CLAUDE.md/SOUL.md/

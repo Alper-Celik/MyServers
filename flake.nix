@@ -7,6 +7,10 @@
       url = "github:vectorize-io/hindsight";
       flake = false;
     };
+    conduit-hermes-push = {
+      url = "github:cogwheel0/conduit-hermes-push/449ea82060dbbd8f88c7a83b19fe6231cccc6783";
+      flake = false;
+    };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nixos-raspberrypi = {
       url = "github:nvmd/nixos-raspberrypi/develop";

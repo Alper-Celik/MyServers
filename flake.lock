@@ -32,6 +32,23 @@
         "type": "github"
       }
     },
+    "conduit-hermes-push": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798050821,
+        "narHash": "sha256-gY6alkjZscK6aJuvEixDbNM4eCeqo+rbpZCcIeZ6COg=",
+        "owner": "cogwheel0",
+        "repo": "conduit-hermes-push",
+        "rev": "449ea82060dbbd8f88c7a83b19fe6231cccc6783",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cogwheel0",
+        "repo": "conduit-hermes-push",
+        "rev": "449ea82060dbbd8f88c7a83b19fe6231cccc6783",
+        "type": "github"
+      }
+    },
     "deploy-rs": {
       "inputs": {
         "flake-compat": "flake-compat_2",
@@ -611,6 +628,7 @@
     "root": {
       "inputs": {
         "MyServersSecrets": "MyServersSecrets",
+        "conduit-hermes-push": "conduit-hermes-push",
         "disko": "disko",
         "hermes-agent": "hermes-agent",
         "hindsight": "hindsight",

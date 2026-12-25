@@ -3,7 +3,15 @@
   pkgs,
   ...
 }:
-
+let
+  # The package stamps install-stamp.json with its `version ? "0.0.0"` default,
+  # and Hermes skips any plugin whose manifest declares requires_hermes when the
+  # running version is older — conduit's needs >=0.21.2. Stamp the release the
+  # pinned hermes-agent rev sits on (v1.0.2, 2026-12-11); bump with the input.
+  hermes-agent = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+    version = "1.0.2";
+  };
+in
 {
   imports = [
     inputs.hermes-agent.nixosModules.default
@@ -12,7 +20,10 @@
     ./mcp-servers.nix
     ./web.nix
     ./hindsight.nix
+    ./conduit.nix
   ];
+
+  services.hermes-agent.package = hermes-agent;
 
   # The agent's shared rust compile cache. cargo runs by the hermes user wrap
   # rustc with sccache via ~/.cargo/config.toml (`build.rustc-wrapper`), so the
@@ -39,7 +50,7 @@
   # which is /var/lib/hermes/.hermes for this user — the same state the
   # gateway services use.
   users.users.hermes.openssh.authorizedKeys.keys = [
-    ''command="${inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/hermes mcp serve",no-port-forwarding,no-X11-forwarding,no-agent-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINE8Uozb7bw9NZvZrG3QcJh7TsOMJFGzGBvRSfNPty1s omp-hermes-mcp''
+    ''command="${hermes-agent}/bin/hermes mcp serve",no-port-forwarding,no-X11-forwarding,no-agent-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINE8Uozb7bw9NZvZrG3QcJh7TsOMJFGzGBvRSfNPty1s omp-hermes-mcp''
   ];
 
   # programs.nix-ld (configuration.nix) exports NIX_LD / NIX_LD_LIBRARY_PATH to
