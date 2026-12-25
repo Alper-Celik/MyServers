@@ -4,12 +4,14 @@
   ...
 }:
 let
-  # The package stamps install-stamp.json with its `version ? "0.0.0"` default,
-  # and Hermes skips any plugin whose manifest declares requires_hermes when the
-  # running version is older — conduit's needs >=0.21.2. Stamp the release the
-  # pinned hermes-agent rev sits on (v1.0.2, 2026-12-11); bump with the input.
+  # The package stamps install-stamp.json with its `version ? "0.0.0"` default
+  # (no release tag reaches the nix build), and Hermes skips any plugin whose
+  # manifest declares requires_hermes when the running version is older —
+  # conduit's needs >=0.21.2. Take the version from the pinned source instead.
+  hermesVersion =
+    (builtins.fromTOML (builtins.readFile "${inputs.hermes-agent}/pyproject.toml")).project.version;
   hermes-agent = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-    version = "1.0.2";
+    version = hermesVersion;
   };
 in
 {
@@ -23,7 +25,13 @@ in
     ./conduit.nix
   ];
 
-  services.hermes-agent.package = hermes-agent;
+  # Fail loud if upstream's placeholder comes back: the gate would silently
+  # skip the conduit plugin instead.
+  services.hermes-agent.package =
+    if hermesVersion == "0.0.0" then
+      throw "hermes-agent pyproject.toml has the 0.0.0 placeholder; a real version is required for requires_hermes plugins"
+    else
+      hermes-agent;
 
   # The agent's shared rust compile cache. cargo runs by the hermes user wrap
   # rustc with sccache via ~/.cargo/config.toml (`build.rustc-wrapper`), so the
