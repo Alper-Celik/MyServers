@@ -3,6 +3,14 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     hermes-agent.url = "github:NousResearch/hermes-agent";
+    # cua-driver (Hermes' computer_use backend) is not in nixpkgs; upstream's own
+    # flake packages it from Rust source. Pinned to the release tag that matches
+    # Hermes' PM pin (0.52.0), whose `manifest` output satisfies Hermes' runtime
+    # contract. nixpkgs follows so it builds against this repo's 26.11.
+    cua = {
+      url = "github:trycua/cua/cua-driver-rs-v0.52.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     hindsight = {
       url = "github:vectorize-io/hindsight";
       flake = false;
