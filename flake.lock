@@ -3,11 +3,11 @@
     "MyServersSecrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796136884,
-        "narHash": "sha256-CfUQXcc6QLBszMNBYXgXOvYz71jxFD7Tt+w/HfnzgP8=",
+        "lastModified": 1798307808,
+        "narHash": "sha256-uNGHaB9hhf2mjNbfeFKUcdT8i96TL+oMAN+P6+oLnPg=",
         "ref": "refs/heads/main",
-        "rev": "df73e1d85d118661a54d772050721076cef8d9d5",
-        "revCount": 51,
+        "rev": "7f31495c6cc040be34cac61fedb72a615efc1117",
+        "revCount": 52,
         "type": "git",
         "url": "ssh://git@github.com/Alper-Celik/MyServersSecrets.git"
       },
