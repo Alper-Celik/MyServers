@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   pkgs,
   hermesPorts,
   ...
@@ -57,6 +58,13 @@ let
       pypdf
     ]
   );
+
+  # Computer-use backend binary: upstream trycua/cua's own nix package (nixpkgs
+  # has none), pinned in flake.nix to the tag matching Hermes' PM pin. Wired in
+  # via HERMES_CUA_DRIVER_CMD below, so Hermes uses this instead of its
+  # `hermes computer-use install` (PM download), and `hermes computer-use
+  # status` reports it as "externally managed".
+  cuaDriver = inputs.cua.packages.${pkgs.stdenv.hostPlatform.system}.cua-driver;
 in
 {
   services.hermes-agent = {
@@ -116,6 +124,33 @@ in
       # pinned by the script's store shebang). ffmpeg, needed to turn the
       # Telegram .ogg into 16 kHz wav, is already on the unit PATH from the module.
       whisper-cpp
+      # Native browser + computer use (see settings below):
+      #   chromium is already above — Hermes now launches it itself via
+      #   browser.executable_path (headless), so no manual CDP chromium.
+      #   cuaDriver is the computer_use backend binary (HERMES_CUA_DRIVER_CMD).
+      #   tigervnc + xfce + xorg utils are Hermes' Bot Desktop: a headless Xfce
+      #   screen on TigerVNC Xvnc, started on demand with
+      #   `hermes computer-use screen start` and idle-stopped (auto_start stays
+      #   off, so nothing runs unless a computer-use task asks for it).
+      #   imagemagick supplies `import` (cua-driver window screenshots) and
+      #   at-spi2-core the accessibility tree cua-driver reads elements from.
+      cuaDriver
+      tigervnc
+      xfwm4
+      xfce4-panel
+      xfdesktop
+      xfce4-settings
+      dbus
+      xauth
+      xdpyinfo
+      setxkbmap
+      xprop
+      xsetroot
+      xset
+      xfce4-terminal
+      dejavu_fonts
+      imagemagick
+      at-spi2-core
     ];
     extraDependencyGroups = [
       "messaging"
@@ -148,6 +183,29 @@ in
       api_server = {
         enabled = true;
         port = hermesPorts.api;
+      };
+
+      # Native browser: Hermes' own launcher runs this Chromium (headless on a
+      # display-less host, its own throwaway profile, random DevTools port) and
+      # browser_exec attaches to it — no hand-started CDP chromium on :9222.
+      # cdp_url is explicitly nulled: an existing CDP override OUTRANKS
+      # executable_path, and the old http://127.0.0.1:9222 key still sits in the
+      # runtime config.yaml (deep merge: nix keys win, so null clears it).
+      browser = {
+        cdp_url = null;
+        executable_path = "${pkgs.chromium}/bin/chromium";
+      };
+
+      # Bot Desktop — the screen computer_use drives on a headless host: a
+      # per-profile Xfce desktop on TigerVNC Xvnc. auto_start is deliberately
+      # OFF (the default, stated here): nothing runs until
+      # `hermes computer-use screen start` (or the Desktop Screen pane), and an
+      # unused screen stops itself after idle_stop_minutes (Xvnc+Xfce ~220 MB
+      # while up, zero while down). After an idle stop the next computer_use
+      # needs another `screen start`.
+      bot_desktop = {
+        auto_start = false;
+        idle_stop_minutes = 30;
       };
 
       # The browser-hosted Desktop ("Webapp"): the gateway (hermes-agent unit)
@@ -332,6 +390,13 @@ in
       # present; OR_STT_MODEL here beats the script default so the choice is
       # visible in host config, not buried in a JS file.
       OR_STT_MODEL = "mistralai/voxtral-small-24b-2507";
+
+      # Computer-use backend binary: the nix-built cua-driver instead of Hermes'
+      # PM download (`hermes computer-use install`). Hermes reads it at startup,
+      # runs `<bin> manifest` to verify the runtime contract (needs >= 0.20.0
+      # plus the mcp/serve/stop flags), and spawns its own embedded
+      # `cua-driver serve --socket …` per session — no systemd unit.
+      HERMES_CUA_DRIVER_CMD = "${cuaDriver}/bin/cua-driver";
     };
 
     # Workspace policy file, installed on every activation (nix-managed —
