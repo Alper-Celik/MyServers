@@ -63,6 +63,11 @@ in
       CROW_FORGES = "forgejoe";
       CROW_FORGE_FORGEJOE_TYPE = "forgejo";
       CROW_FORGE_FORGEJOE_URL = "https://git.auth.how";
+      # Full MyConfig closure builds (nixpkgs bump on nixbuild.net, two
+      # systems) run past the 60 min default; allow repo timeouts up to 5 h
+      # (Crow's stock max is 120). Set the per-repo value in the UI
+      # (Alper/MyConfig -> Settings -> Timeout: 300).
+      CROW_MAX_PIPELINE_TIMEOUT = "300";
     };
   };
 
