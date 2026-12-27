@@ -64,7 +64,13 @@ let
   # via HERMES_CUA_DRIVER_CMD below, so Hermes uses this instead of its
   # `hermes computer-use install` (PM download), and `hermes computer-use
   # status` reports it as "externally managed".
-  cuaDriver = inputs.cua.packages.${pkgs.stdenv.hostPlatform.system}.cua-driver;
+  #
+  # zstd-sys: nixpkgs' cargo setup hook exports ZSTD_SYS_USE_PKG_CONFIG=1, so
+  # the crate probes pkg-config for libzstd, which upstream's package.nix does
+  # not put in buildInputs.
+  cuaDriver = inputs.cua.packages.${pkgs.stdenv.hostPlatform.system}.cua-driver.overrideAttrs (old: {
+    buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zstd ];
+  });
 in
 {
   services.hermes-agent = {
