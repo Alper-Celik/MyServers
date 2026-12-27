@@ -140,12 +140,24 @@ in
       #   off, so nothing runs unless a computer-use task asks for it).
       #   imagemagick supplies `import` (cua-driver window screenshots) and
       #   at-spi2-core the accessibility tree cua-driver reads elements from.
+      #   xfconf is what lets that desktop keep its settings at all: xfce4-panel
+      #   reads its layout from xfconfd, which is D-Bus-activated from
+      #   <datadir>/dbus-1/services — absent from XDG_DATA_DIRS the activation
+      #   never finds the service file and the panel renders as an empty stub.
+      #   Papirus-Dark is the icon theme Hermes' launcher picks on Linux (it
+      #   hunts /usr/share/icons and ~/.icons, neither of which exists on
+      #   NixOS, so it falls back to its first candidate) — GTK resolves it via
+      #   XDG_DATA_DIRS/icons; adwaita is the theme the launcher falls back to
+      #   when a profile already names it.
       cuaDriver
       tigervnc
       xfwm4
       xfce4-panel
       xfdesktop
       xfce4-settings
+      xfconf
+      papirus-icon-theme
+      adwaita-icon-theme
       dbus
       xauth
       xdpyinfo
@@ -404,6 +416,24 @@ in
       # plus the mcp/serve/stop flags), and spawns its own embedded
       # `cua-driver serve --socket …` per session — no systemd unit.
       HERMES_CUA_DRIVER_CMD = "${cuaDriver}/bin/cua-driver";
+
+      # XDG_DATA_DIRS for the computer_use Bot Desktop (the launcher inherits
+      # this env). On NixOS /usr/share is empty, so the Xfce session cannot
+      # discover two things it needs unless they are on this list:
+      #   - xfconf's D-Bus service file (<share>/dbus-1/services/
+      #     org.xfce.Xfconf.service) — without it xfconfd never starts and
+      #     xfce4-panel has no panels/top bar (just a blank stub window);
+      #   - icon themes (<share>/icons) — the launcher names Papirus-Dark, and
+      #     window/panel icons otherwise render as missing.
+      # The standard NixOS data dirs stay in front so xdg-open/mime data keep
+      # working for every other child process too.
+      XDG_DATA_DIRS = pkgs.lib.concatStringsSep ":" [
+        "/run/current-system/sw/share"
+        "/etc/profiles/per-user/hermes/share"
+        "${pkgs.xfconf}/share"
+        "${pkgs.papirus-icon-theme}/share"
+        "${pkgs.adwaita-icon-theme}/share"
+      ];
     };
 
     # Workspace policy file, installed on every activation (nix-managed —
