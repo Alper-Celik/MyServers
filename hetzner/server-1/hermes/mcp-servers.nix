@@ -65,6 +65,16 @@
       url = "https://mcp.grep.app";
     };
 
+    # Svelte MCP server (official, hosted at mcp.svelte.dev, keyless). Four
+    # tools as mcp__svelte__*: list-sections, get-documentation,
+    # svelte-autofixer, playground-link. It is what @sveltejs/pi wires into pi
+    # for basic-ledger — the repo's .pi/svelte.json defaults to the local
+    # `npx @sveltejs/mcp`; hosted serves the same tools with no local runtime
+    # (npx would need network + writable npm cache inside hermes sessions).
+    svelte = {
+      url = "https://mcp.svelte.dev/mcp";
+    };
+
     # Grafana on this host (observe.lab.alper-celik.dev, caddy → 127.0.0.1:3080).
     # enforce_domain=true, so the local URL is rejected — go through caddy.
     # Token: Grafana → Administration → Service accounts → token (Viewer/Admin).
