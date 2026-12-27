@@ -163,6 +163,7 @@ in
         "conduit"
       ];
       approvals.mode = "off";
+      agent.reasoning_effort = "high";
       # Writes to agent-instruction files (AGENTS.md/CLAUDE.md/SOUL.md/
       # .cursorrules, project-local .hermes config) normally require human
       # approval even under yolo. The gate covers only the AGENT'S file-edit
