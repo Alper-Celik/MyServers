@@ -18,6 +18,10 @@ in
   services.caddy.virtualHosts.${domain} = {
     x-expose = true;
     extraConfig = ''
+      # bare domain and realm root land on the account console (the "user page").
+      @main_page path / /realms/main /realms/main/
+      redir @main_page https://${domain}/realms/main/account/ 302
+
       @public_paths path /realms/* /resources/* /.well-known/*  /lb-check*
 
       reverse_proxy @public_paths https://[::1]:${toString cfg.settings.https-port} {
