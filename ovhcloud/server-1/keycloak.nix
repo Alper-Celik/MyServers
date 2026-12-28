@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 let
   cfg = config.services.keycloak;
   domain = "id.auth.how";
@@ -51,6 +51,16 @@ in
       host = "/run/postgresql";
       createLocally = false;
     };
+    # keycloak-restrict-client-auth: per-client access restriction enforced at
+    # the end of every login (required action `restrict-client-auth-enforce`,
+    # auto-registered + enabled in every realm on startup) and optionally on
+    # token issue. A client is restricted by adding the client role
+    # `restricted-access`; nobody has access until granted it. nixpkgs carries
+    # 26.1.1 (old flow-authenticator design, no required action/default-deny);
+    # local copy bumps it to 26.2.0 with the hashes from NixOS/nixpkgs#596916.
+    plugins = [
+      (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
+    ];
     settings = {
       https-port = 4338;
       hostname = "https://${domain}";

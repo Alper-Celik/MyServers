@@ -71,6 +71,12 @@ in
     ];
   };
 
+  # New realm created ahead of the consolidation; nothing points at it yet
+  # (clients and the GitHub IdP stay in `private` until the switch).
+  services.x-kc-realm.realms.main.settings = {
+    enabled = true;
+  };
+
   sops.templates."keycloak-realm-env" = {
     content = ''
       KEYCLOAK_URL=https://admin.id.auth.how

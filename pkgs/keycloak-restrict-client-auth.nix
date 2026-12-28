@@ -1,0 +1,43 @@
+# Copied from nixpkgs pkgs/by-name/ke/keycloak/keycloak-restrict-client-auth/default.nix
+# with the 26.2.0 bump from NixOS/nixpkgs#596916 (version, src hash, mvnHash);
+# drop this file and use pkgs.keycloak.plugins.keycloak-restrict-client-auth
+# once that PR reaches the pinned nixpkgs.
+{
+  maven,
+  lib,
+  fetchFromGitHub,
+  nix-update-script,
+}:
+
+maven.buildMavenPackage (finalAttrs: {
+  pname = "keycloak-restrict-client-auth";
+  version = "26.2.0";
+
+  src = fetchFromGitHub {
+    owner = "sventorben";
+    repo = "keycloak-restrict-client-auth";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-cWGMIdv/oYjKAbDGLk7unccDTazIgcF02bBUW/qpu4k=";
+  };
+
+  mvnHash = "sha256-MK7pJvvViopP2byvRhOxUu0k7X3r7FyfTOCugK6Jlns=";
+
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm444 -t "$out" target/keycloak-restrict-client-auth.jar
+    runHook postInstall
+  '';
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
+    homepage = "https://github.com/sventorben/keycloak-restrict-client-auth";
+    changelog = "https://github.com/sventorben/keycloak-restrict-client-auth/releases/tag/v${finalAttrs.version}";
+    description = "Keycloak authenticator to restrict authorization on clients";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ leona ];
+  };
+})
