@@ -70,9 +70,16 @@ in
     # Magic link: email magic link + passkey first-factor for the passwordless
     # main realm; Elastic License 2.0 (nixpkgs flags it unfree, allowed by name
     # above).
+    # Tailcloakify: Keycloakify login + email theme (MIT), upstream release jar
+    # for Keycloak 26+; theme name `Tailcloakify`, configured through
+    # TAILCLOAKIFY_* env vars on keycloak.service or per-realm message overrides.
     plugins = [
       (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
       (pkgs.callPackage ../../pkgs/keycloak-magic-link.nix { })
+      (pkgs.fetchurl {
+        url = "https://github.com/ALMiG-Kompressoren-GmbH/tailcloakify/releases/download/v1.3.2/keycloak-theme-for-kc-all-other-versions.jar";
+        hash = "sha256-V+yv/lxnHjja9nqHifJoNKudS9ydStCD6cEjJOb13xc=";
+      })
     ];
     settings = {
       https-port = 4338;

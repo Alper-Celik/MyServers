@@ -55,6 +55,8 @@ in
     registrationAllowed = false;
     resetPasswordAllowed = false;
     rememberMe = false;
+    loginTheme = "Tailcloakify";
+    emailTheme = "Tailcloakify";
     identityProviders = [
       {
         alias = "github";
@@ -81,6 +83,8 @@ in
     registrationAllowed = false;
     resetPasswordAllowed = false;
     rememberMe = false;
+    loginTheme = "Tailcloakify";
+    emailTheme = "Tailcloakify";
     browserFlow = "main-passwordless";
     # New users come from the magic link with just an email; don't ask them to
     # complete a profile (default profile requires firstName/lastName, which
