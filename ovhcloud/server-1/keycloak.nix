@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.services.keycloak;
   domain = "id.auth.how";
@@ -6,6 +11,10 @@ let
   certDir = config.security.acme.certs.${domain}.directory;
 in
 {
+  # keycloak-magic-link is Elastic License 2.0 (nixpkgs: unfree).
+  nixpkgs.config.allowUnfreePredicate =
+    pkg: builtins.elem (lib.getName pkg) [ "keycloak-magic-link" ];
+
   services.caddy.virtualHosts.${domain} = {
     x-expose = true;
     extraConfig = ''
@@ -58,8 +67,12 @@ in
     # `restricted-access`; nobody has access until granted it. nixpkgs carries
     # 26.1.1 (old flow-authenticator design, no required action/default-deny);
     # local copy bumps it to 26.2.0 with the hashes from NixOS/nixpkgs#596916.
+    # Magic link: email magic link + passkey first-factor for the passwordless
+    # main realm; Elastic License 2.0 (nixpkgs flags it unfree, allowed by name
+    # above).
     plugins = [
       (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
+      (pkgs.callPackage ../../pkgs/keycloak-magic-link.nix { })
     ];
     settings = {
       https-port = 4338;
