@@ -513,4 +513,26 @@ in
       mode = "none";
     };
   };
+
+  # Reconciled on the Keycloak host by services.x-kc-realm.
+  services.x-kc-realm.realms.private.clients = {
+    hermes-webui = {
+      publicClient = true;
+      redirectUris = [ "https://agent.lab.alper-celik.dev/api/auth/oidc/callback" ];
+      webOrigins = [ "https://agent.lab.alper-celik.dev" ];
+      attributes = {
+        "pkce.code.challenge.method" = "S256";
+        "post.logout.redirect.uris" = "+";
+      };
+    };
+    hermes-dashboard = {
+      publicClient = true;
+      redirectUris = [ "https://hermes.lab.alper-celik.dev/auth/callback" ];
+      webOrigins = [ "https://hermes.lab.alper-celik.dev" ];
+      attributes = {
+        "pkce.code.challenge.method" = "S256";
+        "post.logout.redirect.uris" = "+";
+      };
+    };
+  };
 }
