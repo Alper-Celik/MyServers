@@ -190,14 +190,42 @@ in
       "keycloak.service"
       "tailscaled.service"
     ];
-    wants = [ "tailscaled.service" ];
+    wants = [
+      "keycloak.service"
+      "tailscaled.service"
+    ];
     wantedBy = [ "multi-user.target" ];
     restartTriggers = [ realmDir ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
       EnvironmentFile = config.sops.templates."keycloak-realm-env".path;
-      ExecStart = lib.getExe pkgs.keycloak-config-cli;
+      TimeoutStartSec = 300;
+      # A switch can restart keycloak.service and keycloak-realm.service in
+      # the same transaction; the restart ordering still lets this unit start
+      # while Keycloak is down (Caddy answers 502 for admin.id.auth.how).
+      # Wait for Keycloak to answer before importing.
+      ExecStartPre = pkgs.writeShellScript "wait-for-keycloak" ''
+        set -eu
+        for _ in $(seq 1 60); do
+          if ${lib.getExe pkgs.curl} -fsS --max-time 3 "$KEYCLOAK_URL/realms/master" >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "keycloak not ready at $KEYCLOAK_URL after 120s" >&2
+        exit 1
+      '';
+      # kccli is idempotent: retry a few times in case Keycloak blips mid-import.
+      ExecStart = pkgs.writeShellScript "keycloak-realm-import" ''
+        set -u
+        for attempt in 1 2 3; do
+          ${lib.getExe pkgs.keycloak-config-cli} && exit 0
+          echo "keycloak-config-cli failed (attempt $attempt), retrying in 5s" >&2
+          sleep 5
+        done
+        exit 1
+      '';
     };
   };
 }
