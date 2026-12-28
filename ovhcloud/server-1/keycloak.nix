@@ -1,4 +1,9 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.services.keycloak;
   domain = "id.auth.how";
@@ -6,9 +11,17 @@ let
   certDir = config.security.acme.certs.${domain}.directory;
 in
 {
+  # keycloak-magic-link is Elastic License 2.0 (nixpkgs: unfree).
+  nixpkgs.config.allowUnfreePredicate =
+    pkg: builtins.elem (lib.getName pkg) [ "keycloak-magic-link" ];
+
   services.caddy.virtualHosts.${domain} = {
     x-expose = true;
     extraConfig = ''
+      # bare domain and realm root land on the account console (the "user page").
+      @main_page path / /realms/main /realms/main/
+      redir @main_page https://${domain}/realms/main/account/ 302
+
       @public_paths path /realms/* /resources/* /.well-known/*  /lb-check*
 
       reverse_proxy @public_paths https://[::1]:${toString cfg.settings.https-port} {
@@ -51,6 +64,27 @@ in
       host = "/run/postgresql";
       createLocally = false;
     };
+    # keycloak-restrict-client-auth: per-client access restriction enforced at
+    # the end of every login (required action `restrict-client-auth-enforce`,
+    # auto-registered + enabled in every realm on startup) and optionally on
+    # token issue. A client is restricted by adding the client role
+    # `restricted-access`; nobody has access until granted it. nixpkgs carries
+    # 26.1.1 (old flow-authenticator design, no required action/default-deny);
+    # local copy bumps it to 26.2.0 with the hashes from NixOS/nixpkgs#596916.
+    # Magic link: email magic link + passkey first-factor for the passwordless
+    # main realm; Elastic License 2.0 (nixpkgs flags it unfree, allowed by name
+    # above).
+    # Tailcloakify: Keycloakify login + email theme (MIT), upstream release jar
+    # for Keycloak 26+; theme name `Tailcloakify`, configured through
+    # TAILCLOAKIFY_* env vars on keycloak.service or per-realm message overrides.
+    plugins = [
+      (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
+      (pkgs.callPackage ../../pkgs/keycloak-magic-link.nix { })
+      (pkgs.fetchurl {
+        url = "https://github.com/ALMiG-Kompressoren-GmbH/tailcloakify/releases/download/v1.3.2/keycloak-theme-for-kc-all-other-versions.jar";
+        hash = "sha256-V+yv/lxnHjja9nqHifJoNKudS9ydStCD6cEjJOb13xc=";
+      })
+    ];
     settings = {
       https-port = 4338;
       hostname = "https://${domain}";

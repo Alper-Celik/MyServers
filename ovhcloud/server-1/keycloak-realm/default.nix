@@ -55,6 +55,8 @@ in
     registrationAllowed = false;
     resetPasswordAllowed = false;
     rememberMe = false;
+    loginTheme = "Tailcloakify";
+    emailTheme = "Tailcloakify";
     identityProviders = [
       {
         alias = "github";
@@ -71,6 +73,96 @@ in
     ];
   };
 
+  # New realm created ahead of the consolidation; nothing points at it yet
+  # (clients and the GitHub IdP stay in `private` until the switch).
+  # Passwordless: passkey (loginless WebAuthn) or email magic link, which also
+  # creates the account on an unknown address (mail-only sign up; no password
+  # field anywhere, registration form disabled).
+  services.x-kc-realm.realms.main.settings = {
+    enabled = true;
+    registrationAllowed = false;
+    resetPasswordAllowed = false;
+    rememberMe = false;
+    loginTheme = "Tailcloakify";
+    emailTheme = "Tailcloakify";
+    browserFlow = "main-passwordless";
+    # New users come from the magic link with just an email; don't ask them to
+    # complete a profile (default profile requires firstName/lastName, which
+    # makes Keycloak attach the VERIFY_PROFILE action to every new user).
+    requiredActions = [
+      {
+        alias = "VERIFY_PROFILE";
+        name = "Verify Profile";
+        providerId = "VERIFY_PROFILE";
+        enabled = false;
+        defaultAction = false;
+      }
+    ];
+    authenticationFlows = [
+      {
+        alias = "main-passwordless";
+        description = "Passwordless: passkey or email magic link";
+        providerId = "basic-flow";
+        topLevel = true;
+        builtIn = false;
+        authenticationExecutions = [
+          {
+            authenticator = "auth-cookie";
+            requirement = "ALTERNATIVE";
+            priority = 10;
+            userSetupAllowed = false;
+            authenticatorFlow = false;
+          }
+          {
+            authenticator = "webauthn-authenticator-passwordless";
+            requirement = "ALTERNATIVE";
+            priority = 20;
+            userSetupAllowed = false;
+            authenticatorFlow = false;
+          }
+          {
+            authenticatorFlow = true;
+            requirement = "ALTERNATIVE";
+            priority = 30;
+            flowAlias = "main-email";
+            userSetupAllowed = false;
+          }
+        ];
+      }
+      {
+        alias = "main-email";
+        description = "Magic link email sign-in / sign-up";
+        providerId = "basic-flow";
+        topLevel = false;
+        builtIn = false;
+        authenticationExecutions = [
+          {
+            authenticator = "ext-magic-form";
+            authenticatorConfig = "main-magic-link";
+            requirement = "REQUIRED";
+            priority = 10;
+            userSetupAllowed = false;
+            authenticatorFlow = false;
+          }
+        ];
+      }
+    ];
+    authenticatorConfig = [
+      {
+        alias = "main-magic-link";
+        config = {
+          # unknown email -> create the account (username = email)
+          "ext-magic-create-nonexistent-user" = "true";
+          "ext-magic-update-profile-action" = "false";
+          "ext-magic-update-password-action" = "false";
+          # redeeming the link proves mailbox ownership: mark email verified
+          # and drop anything an unverified account had
+          "ext-magic-reset-credentials-on-verify" = "true";
+        };
+      }
+    ];
+  };
+
   sops.templates."keycloak-realm-env" = {
     content = ''
       KEYCLOAK_URL=https://admin.id.auth.how
@@ -79,9 +171,13 @@ in
       IMPORT_FILES_LOCATIONS=${realmDir}/*.json
       IMPORT_VALIDATE=true
       IMPORT_VAR_SUBSTITUTION_ENABLED=true
-      # realm file is authoritative for the types it declares: undeclared
-      # non-default clients and identity providers are deleted
-      IMPORT_REMOTE_STATE_ENABLED=false
+      # remote-state tracking on: kccli prunes only what the realm files
+      # previously declared (removing a client from Nix still deletes it),
+      # while clients added by hand in the admin console survive.
+      IMPORT_REMOTE_STATE_ENABLED=true
+      # flows are not covered by remote state: declare-and-prune applies, so
+      # keep non-built-in flows that are not listed in the realm files
+      IMPORT_MANAGED_AUTHENTICATION_FLOW=no-delete
     '';
     restartUnits = [ "keycloak-realm.service" ];
   };
