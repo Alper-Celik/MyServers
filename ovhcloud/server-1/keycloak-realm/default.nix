@@ -167,13 +167,13 @@ in
       IMPORT_FILES_LOCATIONS=${realmDir}/*.json
       IMPORT_VALIDATE=true
       IMPORT_VAR_SUBSTITUTION_ENABLED=true
-      # realm file is authoritative for the types it declares: undeclared
-      # non-default clients and identity providers are deleted
-      IMPORT_REMOTE_STATE_ENABLED=false
-      # flows are declared for main; never delete flows not listed here
+      # remote-state tracking on: kccli prunes only what the realm files
+      # previously declared (removing a client from Nix still deletes it),
+      # while clients added by hand in the admin console survive.
+      IMPORT_REMOTE_STATE_ENABLED=true
+      # flows are not covered by remote state: declare-and-prune applies, so
+      # keep non-built-in flows that are not listed in the realm files
       IMPORT_MANAGED_AUTHENTICATION_FLOW=no-delete
-      # only VERIFY_PROFILE is declared; keep all other required actions
-      IMPORT_MANAGED_REQUIRED_ACTION=no-delete
     '';
     restartUnits = [ "keycloak-realm.service" ];
   };
