@@ -77,13 +77,12 @@ in
     # Tailcloakify: Keycloakify login + email theme (MIT), upstream release jar
     # for Keycloak 26+; theme name `Tailcloakify`, configured through
     # TAILCLOAKIFY_* env vars on keycloak.service or per-realm message overrides.
+    # The local wrapper appends the generated prefers-color-scheme: dark
+    # stylesheet to the theme's compiled CSS.
     plugins = [
       (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
       (pkgs.callPackage ../../pkgs/keycloak-magic-link.nix { })
-      (pkgs.fetchurl {
-        url = "https://github.com/ALMiG-Kompressoren-GmbH/tailcloakify/releases/download/v1.3.2/keycloak-theme-for-kc-all-other-versions.jar";
-        hash = "sha256-V+yv/lxnHjja9nqHifJoNKudS9ydStCD6cEjJOb13xc=";
-      })
+      (pkgs.callPackage ../../pkgs/tailcloakify-dark.nix { })
     ];
     settings = {
       https-port = 4338;
