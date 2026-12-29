@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Generate pkgs/tailcloakify-dark.css from a Tailcloakify theme jar.
+"""Generate the Tailcloakify dark-mode stylesheet from a theme jar.
 
-Usage: python3 pkgs/tailcloakify-dark.gen.py path/to/tailcloakify.jar > pkgs/tailcloakify-dark.css
+Usage: python3 pkgs/tailcloakify-dark.gen.py path/to/tailcloakify.jar [version]
+
+Called from tailcloakify-dark.nix at build time (output is not committed);
+reading the jar directly keeps the generated CSS in lockstep with the pinned
+upstream artifact.
 
 Reads the theme's compiled Tailwind CSS (KcPage-*.css inside the jar), remaps
 every literal color declaration to a dark-scheme equivalent, and adds manual
 overrides for the PatternFly pieces the theme inherits from parent=keycloak
 (form controls, inline alerts). Everything is wrapped in
 @media (prefers-color-scheme: dark), so light mode is unaffected.
-
-Re-run on every Tailcloakify bump, then visually check light + dark.
 """
 import re
 import sys
 import zipfile
 
-version = "1.3.2"
 jar_path = sys.argv[1] if len(sys.argv) > 1 else None
 if not jar_path:
     sys.exit(__doc__)
+version = sys.argv[2] if len(sys.argv) > 2 else "1.3.2"
 
 with zipfile.ZipFile(jar_path) as jar:
     candidates = [
