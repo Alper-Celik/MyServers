@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -9,6 +10,9 @@ let
   domain = "id.auth.how";
   admin-domain = "admin.id.auth.how";
   certDir = config.security.acme.certs.${domain}.directory;
+  # Keycloakify builds two jars (KC 22-25 and all-other-versions); Keycloak 26
+  # takes the latter.
+  theme = inputs.keycloak-daisyui-theme.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   # keycloak-magic-link is Elastic License 2.0 (nixpkgs: unfree).
@@ -74,15 +78,13 @@ in
     # Magic link: email magic link + passkey first-factor for the passwordless
     # main realm; Elastic License 2.0 (nixpkgs flags it unfree, allowed by name
     # above).
-    # Tailcloakify: Keycloakify login + email theme (MIT), upstream release jar
-    # for Keycloak 26+; theme name `Tailcloakify`, configured through
-    # TAILCLOAKIFY_* env vars on keycloak.service or per-realm message overrides.
-    # The local wrapper appends the generated prefers-color-scheme: dark
-    # stylesheet to the theme's compiled CSS.
+    # keycloak-daisyui-theme: Keycloakify login theme (daisyUI, light + OS dark),
+    # built from the flake at release-latest; registered theme name is
+    # `keycloak-daisyui-theme` (vite.config.ts themeName), set via realm loginTheme.
     plugins = [
       (pkgs.callPackage ../../pkgs/keycloak-restrict-client-auth.nix { })
       (pkgs.callPackage ../../pkgs/keycloak-magic-link.nix { })
-      (pkgs.callPackage ../../pkgs/tailcloakify-dark.nix { })
+      "${theme}/keycloak-theme-for-kc-all-other-versions.jar"
     ];
     settings = {
       https-port = 4338;

@@ -51,6 +51,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Keycloakify login theme (daisyUI); its flake builds the jar with pnpm +
+    # maven, pinned to its own nixpkgs-unstable (pnpm 12.9 matches packageManager).
+    keycloak-daisyui-theme.url = "github:Alper-Celik/keycloak-daisyui-theme/release-latest";
+
   };
 
   outputs =
