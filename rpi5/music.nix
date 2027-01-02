@@ -30,8 +30,9 @@ in
   };
 
   # Navidrome disables a plugin whose .ndp hash changed; each nixpkgs bump
-  # rebuilds the wasm. Rescan + re-enable before startup; || true keeps a
-  # broken plugin from blocking the server.
+  # rebuilds the wasm. Per-plugin enable state lives only in the DB (config's
+  # Plugins.Enabled just gates the system), so rescan + re-enable before
+  # startup; || true keeps a broken plugin from blocking the server.
   systemd.services.navidrome.preStart = ''
     ${lib.getExe config.services.navidrome.finalPackage} --configfile ${settingsFile} plugin rescan || true
     ${lib.getExe config.services.navidrome.finalPackage} --configfile ${settingsFile} plugin enable audiomuseai || true
