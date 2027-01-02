@@ -1,4 +1,13 @@
-{ config, pkgs-unstable, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  pkgs-unstable,
+  ...
+}:
+let
+  settingsFile = (pkgs.formats.json { }).generate "navidrome.json" config.services.navidrome.settings;
+in
 {
   services.navidrome = {
     enable = true;
@@ -19,6 +28,15 @@
     };
     environmentFile = config.sops.secrets.navidrome_secret_file.path;
   };
+
+  # Navidrome disables a plugin whose .ndp hash changed; each nixpkgs bump
+  # rebuilds the wasm. Per-plugin enable state lives only in the DB (config's
+  # Plugins.Enabled just gates the system), so rescan + re-enable before
+  # startup; || true keeps a broken plugin from blocking the server.
+  systemd.services.navidrome.preStart = ''
+    ${lib.getExe config.services.navidrome.finalPackage} --configfile ${settingsFile} plugin rescan || true
+    ${lib.getExe config.services.navidrome.finalPackage} --configfile ${settingsFile} plugin enable audiomuseai || true
+  '';
 
   services.caddy.virtualHosts."music.lab.alper-celik.dev" = {
     extraConfig = "reverse_proxy http://[::1]:${toString config.services.navidrome.settings.Port}";
